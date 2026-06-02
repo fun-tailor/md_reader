@@ -10,6 +10,9 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -24,12 +27,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.md_render.ui.theme.Md_renderTheme
 import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.runtime.CompositionLocalProvider
+
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MarkdownViewModel by viewModels()
@@ -61,14 +74,23 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> {
                 val uri = intent.data
                 if (uri != null) {
-                    viewModel.loadMarkdownFromUri(this, uri)
+                    val fileName = uri.lastPathSegment?.lowercase() ?: ""
+                    if (fileName.endsWith(".txt") || intent.type == "text/plain") {
+                        viewModel.loadTextFromUri(this, uri)
+                    } else {
+                        viewModel.loadMarkdownFromUri(this, uri)
+                    }
+                } else {
+                    viewModel.resetState()
                 }
             }
-            else -> {
-                // 没有文件打开时的默认状态
-                viewModel.resetState()
-            }
+            else -> viewModel.resetState()
         }
+    }
+
+        private fun isTextFile(uri: Uri): Boolean {
+            val fileName = uri.lastPathSegment?.lowercase() ?: ""
+            return fileName.endsWith(".txt") || intent.type == "text/plain"
     }
 }
 
@@ -96,6 +118,7 @@ fun MarkdownApp(
     // 在 MarkdownApp 中提取当前标题
     val currentTitle = when (val state = uiState.value) {
         is MarkdownUiState.Success -> state.title
+        is MarkdownUiState.PlainText -> state.title
         else -> ""
     }
 
@@ -113,6 +136,7 @@ fun MarkdownApp(
                         )
                     }
                 },
+                modifier = Modifier.shadow(elevation = 2.dp),   // 增加底部阴影
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.White,
                     titleContentColor = Color.Black
@@ -152,6 +176,13 @@ fun MarkdownApp(
                         }
                     )
                 }
+                is MarkdownUiState.PlainText -> {
+                    PlainTextContent(
+                        text = currentState.text,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
                 is MarkdownUiState.Error -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -160,6 +191,36 @@ fun MarkdownApp(
                         Text(currentState.message)
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlainTextContent(text: String, modifier: Modifier = Modifier) {
+    val scrollState = rememberScrollState()
+    // 自定义选中背景淡蓝色（保持系统默认感觉）
+    val customSelectionColors = TextSelectionColors(
+        handleColor = Color(0xFF2196F3),          // 蓝色拖拽手柄
+        backgroundColor = Color(0x4D1A73E8)       // 半透明淡蓝背景
+    )
+    CompositionLocalProvider(LocalTextSelectionColors provides customSelectionColors) {
+        SelectionContainer {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .background(Color.White)      // 确保白色背景
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = text,
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 16.sp,
+                    lineHeight = 24.sp,
+                    color = Color(0xFF333333),
+                    softWrap = true   // 自动折行
+                )
             }
         }
     }

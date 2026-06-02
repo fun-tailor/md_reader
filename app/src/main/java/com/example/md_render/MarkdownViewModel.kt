@@ -57,11 +57,30 @@ class MarkdownViewModel : ViewModel() {
             }
         } ?: throw IllegalStateException("Could not read file content")
     }
+
+    // txt
+    fun loadTextFromUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            _uiState.value = MarkdownUiState.Loading
+            try {
+                val textContent = readFileContent(context, uri)
+                val rawName  = uri.lastPathSegment ?: "unknown"
+                // 去除扩展名（如 "readme.txt" → "readme"）
+                val fileName = rawName.substringBeforeLast('.')
+                _uiState.value = MarkdownUiState.PlainText(textContent, fileName)
+                _uiState.value = MarkdownUiState.PlainText(textContent, fileName)
+            } catch (e: Exception) {
+                _uiState.value = MarkdownUiState.Error("Error loading file: ${e.message}")
+            }
+        }
+    }
+
 }
 
 sealed class MarkdownUiState {
     object Idle : MarkdownUiState()
     object Loading : MarkdownUiState()
     data class Success(val htmlContent: String, val title: String) : MarkdownUiState()
+    data class PlainText(val text: String, val title: String) : MarkdownUiState()  // txt
     data class Error(val message: String) : MarkdownUiState()
 }

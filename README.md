@@ -5,6 +5,10 @@
 
 简单来说，就是个 android 小工具，方便读取 .md 文件，功能简单，将 .md 转成 html，然后调用 webView 来浏览。
 
+更新:
+- 增加对 `.txt`（text/plain） 的支持 (26-6)
+
+
 ## ✨ 特性
 
 - 支持 CommonMark 与 GFM（表格、删除线等）解析
